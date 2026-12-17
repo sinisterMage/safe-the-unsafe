@@ -124,7 +124,7 @@ allocate.** Use that:
 ### Rule 4: function length
 
 There's no built-in function-length check. Run `zig fmt` first, then
-`python3 <skill-dir>/scripts/check_rules.py`, which enforces the 70-line function limit and the
+`check-rules <paths>`, which enforces the 70-line function limit and the
 100-column line limit on `zig fmt` output.
 
 ### Rule 5: assertions
@@ -237,7 +237,7 @@ SKILL=<skill-dir>
 
 zig version                                     # The facts above are for 0.17.1.
 zig fmt --check src/
-python3 $SKILL/scripts/check_rules.py src/      # 70-line functions, 100 columns, banned constructs.
+check-rules src/      # 70-line functions, 100 columns, banned constructs.
 zig build test                                  # debug: all safety checks, 0xaa fill.
 zig build test --release                        # With preferred_optimize_mode = .safe.
 # Without a preferred mode: zig build test -Doptimize=safe

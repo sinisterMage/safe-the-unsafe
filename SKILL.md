@@ -49,9 +49,13 @@ language's traps and gives tested compiler, analyzer and sanitizer settings.
 
 | Language | File | Also use |
 |---|---|---|
-| C | [references/c.md](references/c.md) | [assets/clang-tidy-c.yaml](assets/clang-tidy-c.yaml), [scripts/check_rules.py](scripts/check_rules.py) |
-| C++ | [references/cpp.md](references/cpp.md) | [assets/clang-tidy-cpp.yaml](assets/clang-tidy-cpp.yaml), [scripts/check_rules.py](scripts/check_rules.py) |
-| Zig | [references/zig.md](references/zig.md) | [scripts/check_rules.py](scripts/check_rules.py) |
+| C | [references/c.md](references/c.md) | [assets/clang-tidy-c.yaml](assets/clang-tidy-c.yaml), [check-rules](README.md#rule-checker) |
+| C++ | [references/cpp.md](references/cpp.md) | [assets/clang-tidy-cpp.yaml](assets/clang-tidy-cpp.yaml), [check-rules](README.md#rule-checker) |
+| Zig | [references/zig.md](references/zig.md) | [check-rules](README.md#rule-checker) |
+
+Build the checker once with `cargo build --locked --release --manifest-path <skill-dir>/Cargo.toml`.
+Use `<skill-dir>/target/release/check-rules` wherever the guides say `check-rules`, or install it
+as described in the [README](README.md#rule-checker).
 
 For mixed projects (Zig calling C, C++ with a C API), load both files. The boundary between
 them is where the bugs are.
@@ -332,8 +336,10 @@ Draconian". Sometimes one has to give: an OS API needs a callback, an existing c
 1. Mark the site with a comment that `grep` can find, naming the rule and the reason:
    `// SAFETY-DEVIATION(P10-9): qsort needs a comparator; it is a leaf and cannot recurse.`
    [P10 #8] asks for exactly this for conditional compilation: "Each such use should be
-   flagged by a tool-based checker and justified in the code." `scripts/check_rules.py`
-   accepts a banned construct when the same line or the line above has this tag.
+   flagged by a tool-based checker and justified in the code." `check-rules`
+   accepts a matching rule ID and nonempty reason on the same line or in a standalone
+   comment immediately above it. Use `SAFETY-INIT: <reason>` for startup allocation and
+   `SAFETY-DEINIT: <reason>` for shutdown deallocation.
 2. Make up for what the rule protected, as [P10 #9] says: "alternate guarantees would have to
    be provided". If you add a callback, assert the call depth. If a buffer can grow, cap it and
    test the cap.
@@ -362,9 +368,9 @@ you could not run and why. The exact commands are in the language files.
 1. **Clean build** at the maximum warning settings from the language file, with zero warnings.
    Use both GCC and Clang if both are installed, because each catches things the other misses.
 2. **Static analysis**: clang-tidy with the profile in `assets/`, and GCC's `-fanalyzer` for C.
-   For Zig, the compiler, `zig fmt --check` and `scripts/check_rules.py`.
-3. **`scripts/check_rules.py`** on the changed files: function length, line length, and
-   banned constructs without a deviation tag.
+   For Zig, the compiler, `zig fmt --check` and `check-rules`.
+3. Run **`check-rules <paths>`** on the changed files. Review each finding, including
+   any syntax the parser could not recognize. See [coverage and limits](README.md#what-the-checker-looks-for).
 4. **Tests under instrumentation**: AddressSanitizer + UndefinedBehaviorSanitizer for C/C++
    (and ThreadSanitizer in a separate build if there are threads). For Zig, tests in the `debug`
    and `safe` modes (formerly `Debug` and `ReleaseSafe`) with the testing allocator.

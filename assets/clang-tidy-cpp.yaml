@@ -5,7 +5,7 @@
 # Maps the Power of Ten rules onto checks (verified on clang-tidy 23.1.5):
 #   P10-1  goto, setjmp, recursion   cppcoreguidelines-avoid-goto, modernize-avoid-setjmp-longjmp,
 #                                    misc-no-recursion (one translation unit at a time)
-#   P10-3  manual memory             cppcoreguidelines-no-malloc (new/delete: scripts/check_rules.py)
+#   P10-3  manual memory             cppcoreguidelines-no-malloc (new/delete: check-rules)
 #   P10-4  function length           readability-function-size (LineThreshold 70, TigerStyle)
 #   P10-5  side-effect-free asserts  bugprone-assert-side-effect (assert, ASSERT, CHECK)
 #   P10-6  smallest scope            cppcoreguidelines-avoid-non-const-global-variables,

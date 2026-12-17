@@ -55,7 +55,7 @@ both are silent undefined behaviour.
   recursion, `goto`, `setjmp`, C-style varargs, `malloc`/`free`, pointer arithmetic,
   `reinterpret_cast`, function-like macros, mutable globals, use after move, a `string_view`
   outliving its string, an unchecked `optional` access, and missing `[[nodiscard]]`.
-- Also run `python3 <skill-dir>/scripts/check_rules.py`. It flags `new`/`delete` and the C
+- Also run `check-rules <paths>`. It flags `new`/`delete` and the C
   allocation calls that clang-tidy doesn't.
 
 ## 2. The rules in C++
@@ -115,8 +115,8 @@ What to use instead:
   Verified: once the 64-byte arena ran out, the next `push_back` threw `std::bad_alloc`
   instead of calling the heap. The upstream `null_memory_resource()` is what makes overflow
   fail loudly.
-- Mark each allowed `new`/`make_unique` at init with `// SAFETY-INIT: <why>`. `check_rules.py`
-  flags the rest.
+- Mark each allowed `new`/`make_unique` at init with `// SAFETY-INIT: <why>`. `check-rules`
+  also checks deletes. Mark shutdown releases with `// SAFETY-DEINIT: <why>`.
 
 ### Rule 5: assertions
 
@@ -192,7 +192,7 @@ SKILL=<skill-dir>
 g++     -std=c++23 $CXXWARN $CXXWARN_GCC $HARDEN -D_GLIBCXX_ASSERTIONS -c src/*.cpp
 clang++ -std=c++23 $CXXWARN $HARDEN -D_GLIBCXX_ASSERTIONS -c src/*.cpp   # Clang with libstdc++.
 clang-tidy --config-file=$SKILL/assets/clang-tidy-cpp.yaml src/*.cpp -- -std=c++23 $CXXWARN
-python3 $SKILL/scripts/check_rules.py src/
+check-rules src/
 clang++ -std=c++23 $CXXWARN $TEST -D_GLIBCXX_DEBUG src/*.cpp tests/*.cpp -o build/tests \
   && ASAN_OPTIONS=detect_stack_use_after_return=1 ./build/tests
 ```

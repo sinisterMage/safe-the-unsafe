@@ -101,8 +101,8 @@ TEST="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-
     static analyzer (`clang-analyzer-*`).
 - `gcc -fanalyzer`: GCC's own path-sensitive analyzer (leaks, double free, use after free,
   NULL dereference). It's a second, independent analyzer.
-- `python3 <skill-dir>/scripts/check_rules.py <paths>`: clang-tidy's `goto`, `setjmp`/`longjmp`
-  and `malloc` checks only run on C++ (verified: they stay silent on `.c` files). This script
+- `check-rules <paths>`: clang-tidy's `goto`, `setjmp`/`longjmp`
+  and `malloc` checks only run on C++ (verified: they stay silent on `.c` files). This checker
   covers those for C, along with line and function length.
 - `misc-no-recursion` sees one translation unit at a time. Recursion across files needs the
   call graph check below.
@@ -174,9 +174,9 @@ lets the assertion check every link. `ASSERT` is the always-on macro from rule 5
 
 - Size everything from named limits and allocate it once: `static` arrays, or a single block
   obtained at startup and split into fixed pools with an index free list.
-- Mark each allowed allocation site with `// SAFETY-INIT: <why>`. `check_rules.py` flags
-  `malloc`/`calloc`/`realloc`/`aligned_alloc`/`free` sites without that tag (or a
-  `SAFETY-DEVIATION` tag), so every allocation in the codebase has been looked at.
+- Mark startup allocations with `// SAFETY-INIT: <why>` and shutdown frees with
+  `// SAFETY-DEINIT: <why>`. For other exceptions, document the reason with a
+  `SAFETY-DEVIATION(P10-3)` comment. Check any fallible return value separately.
 - libc functions that allocate behind your back are allocation sites too. Keep them out of
   post-init code: `strdup`/`strndup`, `asprintf`, `getline`/`getdelim`, `realpath` with a NULL
   buffer, and stdio streams (`fopen`/`fdopen` allocate the `FILE` and its buffer). Use file
@@ -275,7 +275,7 @@ pass a context struct instead.
 - **`size_t` vs `uint32_t`.** Library APIs use `size_t`. Keep your own counts in fixed-width
   types and convert through one checked helper that asserts the value fits.
 - **Strings.**
-  - Never use `gets`, `strcpy`, `strcat`, `sprintf` or `vsprintf`. `check_rules.py` flags
+  - Never use `gets`, `strcpy`, `strcat`, `sprintf` or `vsprintf`. `check-rules` flags
     them.
   - `strncpy` doesn't NUL-terminate when it truncates.
   - Internally, prefer `(pointer, length)` pairs to NUL-terminated strings, so every access
@@ -312,7 +312,7 @@ clang -std=c23 $POSIX $WARN $HARDEN -c src/*.c
 # 2. Static analyzers.
 clang-tidy --config-file=$SKILL/assets/clang-tidy-c.yaml src/*.c -- -std=c23 $WARN
 gcc -std=c23 -fanalyzer -c src/*.c
-python3 $SKILL/scripts/check_rules.py src/
+check-rules src/
 
 # 3. Stack bound.
 gcc -std=c23 -O2 -fstack-usage -fcallgraph-info=su -c src/*.c   # Writes *.su and *.ci.

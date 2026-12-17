@@ -26,10 +26,9 @@ references/zig.md            Zig traps and settings: build modes vs safety, asse
                              version churn.
 assets/clang-tidy-c.yaml     clang-tidy profiles that map the rules onto real checks.
 assets/clang-tidy-cpp.yaml
-scripts/check_rules.py       Finds what compilers and clang-tidy miss: function and line
-                             length, goto/setjmp in C, allocation sites, Zig function
-                             pointers, `catch {}`, disabled runtime safety, macro abuse, direct
-                             recursion. Also reports assertion density.
+src/                         Rust source for check-rules, the Tree-sitter checker for
+                             C, C++ and Zig. It reports findings and assertion density.
+tests/                       CLI regression tests, including the audio callback example.
 evals/                       Test prompts for checking the skill changes an agent's output.
 ```
 
@@ -57,7 +56,7 @@ evals/                       Test prompts for checking the skill changes an agen
 6. **Verifies before claiming done:**
    - a clean build at maximum warnings;
    - clang-tidy and `gcc -fanalyzer`;
-   - `check_rules.py`;
+   - `check-rules`;
    - sanitizer runs (or Zig `debug` and `safe` runs with the testing allocator);
    - negative-space tests;
    - fuzzing;
@@ -81,12 +80,82 @@ follow `<path>/SKILL.md`."
 ```sh
 clang-tidy --config-file=assets/clang-tidy-c.yaml   src/*.c   -- -std=c23
 clang-tidy --config-file=assets/clang-tidy-cpp.yaml src/*.cpp -- -std=c++23
-python3 scripts/check_rules.py src/
 ```
 
-`check_rules.py` needs only Python 3. It exits 1 if it finds anything. It accepts a finding
-when the line, or the line above it, carries a `SAFETY-DEVIATION(...)` tag. Init-time
-allocations take a `SAFETY-INIT` tag, and shutdown-time frees take `SAFETY-DEINIT`.
+## Rule checker
+
+Build from the toolkit root with a recent stable Rust toolchain, Cargo and a C compiler.
+The binary bundles the Tree-sitter grammars. Copy it to a compatible machine or run it
+directly, with no Python, Cargo, grammar files or compilation database needed at runtime.
+
+```sh
+cargo build --locked --release
+./target/release/check-rules --help
+./target/release/check-rules /path/to/project/src
+./target/release/check-rules --format json --columns 100 --function-lines 70 /path/to/file.c
+./target/release/check-rules --language cpp /path/to/api.h
+```
+
+To use the short command in the language guides, run `cargo install --locked --path .`
+with Cargo's bin directory on your PATH. Run `cargo test --locked` for the regression suite.
+
+Pass one or more UTF-8 files or directories. The checker scans C (`.c`, `.h`), C++ (`.C`,
+`.H`, `.cc`, `.cpp`, `.cxx`, `.hh`, `.hpp`, `.hxx`, `.ipp`, `.tpp`) and Zig (`.zig`).
+Use `--language c|cpp|zig` to override detection for the whole invocation. Directory scans
+skip hidden directories, build, out, target, node_modules, zig-cache, zig-out and symlinks.
+Overlapping paths count once.
+
+Text diagnostics use `path:line:column: [rule] message` with one-based lines and UTF-8 byte
+columns. JSON contains `findings`, `summary` and `errors`. Exit code 0 means no findings,
+1 means findings, and 2 means invalid arguments, no input files or a scan error. Read failures
+take precedence over findings. Unrecognized syntax produces a `parse` finding and the checker
+continues on the recovered syntax tree. Check the selected language and compiler diagnostics.
+
+### What the checker looks for
+
+| Rule | Examples |
+|---|---|
+| P10-1 | `goto`, non-local jumps, C++ throws, possible direct and indirect recursion within a file |
+| P10-2 | Loops with no visible fixed cap, including `for (;;)`, sentinel walks and open Zig ranges |
+| P10-3 | Heap operations, `alloca`, likely variable-length arrays, C++ container growth and `std::function`, Zig allocator calls outside test blocks |
+| P10-4 | Functions and C++ lambdas over 70 physical lines, including the signature |
+| P10-5 | Literal constant assertions, visible side effects in assertions, `#define NDEBUG`, Zig runtime safety disabled |
+| P10-6 | Mutable global variables that may have wider scope than necessary |
+| P10-7 | Empty Zig catch blocks, ignored results of selected C APIs or known non-void functions declared or defined in the file |
+| P10-8 | Conditional compilation, token pasting, variadic and directly recursive macros |
+| P10-9 | Function pointers, multiple indirection, pointer aliases, macro dereferences and lengthless Zig pointers |
+| P10-10 | Warning-disabling pragmas and `NOLINT` comments |
+| TS | Lines over 100 columns, counting each Unicode scalar as one and tabs at four-column stops |
+| unsafe-string | Unbounded functions including `gets`, `strcpy` and `sprintf` |
+
+Assertion density is informational. The checker counts assertion-like calls, C/C++ `CHECK`
+and Zig `catch unreachable` and `orelse unreachable`. It excludes test files, Zig test blocks,
+failure handlers and assertions flagged as constant or side-effecting. Zig functions returning
+`type` are excluded from function counts and length checks.
+
+Review these findings alongside the compiler and analyzers. The checker works file by file
+without expanding macros or resolving types. It skips ambiguous function names for recursion
+and infers allocation from API names. A reserved vector may have room for a push. Loop checks
+recognize comparisons against literals, simple constants or names such as `NODES_MAX` and
+`items_max`. They cannot prove progress, verify the capacity of a range or establish that a
+limit is constant at runtime. C++ range-for and Zig slice iteration still need manual review.
+
+### Recording a deviation
+
+Use a comment on the finding line or a standalone comment immediately above it.
+Give the exact rule ID and a nonempty reason. A trailing tag applies only to its own line.
+
+```c
+// SAFETY-INIT: allocate the fixed pool before worker threads start.
+pool = malloc(pool_bytes);
+free(pool); // SAFETY-DEINIT: all workers have stopped.
+// SAFETY-DEVIATION(P10-9): the driver requires a non-recursive callback.
+typedef void (*DriverCallback)(int);
+```
+
+`SAFETY-INIT` covers allocation and `SAFETY-DEINIT` covers deallocation. Neither excuses
+a variable-length array, `alloca`, an unchecked result or an unrelated finding.
+A `parse` finding cannot be suppressed.
 
 ## Sources
 

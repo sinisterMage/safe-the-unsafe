@@ -13,7 +13,7 @@
 #          ("A function taking two u64 must use an options struct")
 #
 # goto, setjmp/longjmp and malloc are not covered here: clang-tidy's checks for them only run
-# on C++. scripts/check_rules.py covers them for C.
+# on C++. check-rules covers them for C.
 # DeprecatedOrUnsafeBufferHandling is off: it flags every memcpy/memset/snprintf and asks
 # for C11 Annex K *_s functions, which glibc and newlib do not provide.
 Checks: >
