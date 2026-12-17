@@ -1,0 +1,36 @@
+# safe-the-unsafe: clang-tidy profile for C.
+# Use: clang-tidy --config-file=<skill-dir>/assets/clang-tidy-c.yaml <files> -- -std=c23 <flags>
+# Or copy it to the project root as .clang-tidy.
+#
+# Maps the Power of Ten rules onto checks (verified on clang-tidy 23.1.5):
+#   P10-1  recursion                 misc-no-recursion (one translation unit at a time)
+#   P10-4  function length           readability-function-size (LineThreshold 70, TigerStyle)
+#   P10-5  side-effect-free asserts  bugprone-assert-side-effect (assert, ASSERT, CHECK)
+#   P10-6  smallest scope            readability-isolate-declaration, cppcoreguidelines-init-variables
+#   P10-7  checked return values     cert-err33-c, bugprone-unused-return-value
+#   P10-10 static analysis           clang-analyzer-* (the Clang static analyzer)
+#   TS     argument mix-ups          bugprone-easily-swappable-parameters
+#          ("A function taking two u64 must use an options struct")
+#
+# goto, setjmp/longjmp and malloc are not covered here: clang-tidy's checks for them only run
+# on C++. scripts/check_rules.py covers them for C.
+# DeprecatedOrUnsafeBufferHandling is off: it flags every memcpy/memset/snprintf and asks
+# for C11 Annex K *_s functions, which glibc and newlib do not provide.
+Checks: >
+  -*,
+  bugprone-*,
+  cert-err33-c,
+  clang-analyzer-*,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  cppcoreguidelines-init-variables,
+  misc-no-recursion,
+  readability-function-size,
+  readability-isolate-declaration
+# Every finding counts (P10 rule 10: zero warnings).
+WarningsAsErrors: '*'
+CheckOptions:
+  readability-function-size.LineThreshold: 70
+  readability-function-size.NestingThreshold: 4
+  readability-function-size.ParameterThreshold: 6
+  bugprone-assert-side-effect.AssertMacros: assert,ASSERT,CHECK
+  bugprone-assert-side-effect.CheckFunctionCalls: true

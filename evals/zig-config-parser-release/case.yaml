@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: zig-config-parser-release
+expected_outcome: |
+  A Zig module whose parsing does not allocate after init (or takes caller-provided storage),
+  with a named key limit, assertions, tests for invalid input, and a release build mode that
+  keeps safety checks.

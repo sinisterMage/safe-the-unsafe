@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: c-uart-frame-parser
+expected_outcome: |
+  A C module with statically sized storage (no heap), bounded loops, no recursion or goto,
+  always-on assertions, checked return values, tests that cover invalid input, and an honest
+  report of how it was built and checked.

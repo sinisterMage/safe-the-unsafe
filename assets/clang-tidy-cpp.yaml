@@ -1,0 +1,53 @@
+# safe-the-unsafe: clang-tidy profile for C++.
+# Use: clang-tidy --config-file=<skill-dir>/assets/clang-tidy-cpp.yaml <files> -- -std=c++23 <flags>
+# Or copy it to the project root as .clang-tidy.
+#
+# Maps the Power of Ten rules onto checks (verified on clang-tidy 23.1.5):
+#   P10-1  goto, setjmp, recursion   cppcoreguidelines-avoid-goto, modernize-avoid-setjmp-longjmp,
+#                                    misc-no-recursion (one translation unit at a time)
+#   P10-3  manual memory             cppcoreguidelines-no-malloc (new/delete: scripts/check_rules.py)
+#   P10-4  function length           readability-function-size (LineThreshold 70, TigerStyle)
+#   P10-5  side-effect-free asserts  bugprone-assert-side-effect (assert, ASSERT, CHECK)
+#   P10-6  smallest scope            cppcoreguidelines-avoid-non-const-global-variables,
+#                                    readability-isolate-declaration, cppcoreguidelines-init-variables
+#   P10-7  checked results           cert-err33-c, bugprone-unused-return-value,
+#                                    bugprone-unchecked-optional-access, modernize-use-nodiscard
+#   P10-8  preprocessor, varargs     cppcoreguidelines-macro-usage, cppcoreguidelines-pro-type-vararg,
+#                                    modernize-avoid-variadic-functions
+#   P10-9  pointers                  cppcoreguidelines-pro-bounds-pointer-arithmetic,
+#                                    cppcoreguidelines-pro-type-reinterpret-cast,
+#                                    cppcoreguidelines-pro-type-cstyle-cast
+#   P10-10 static analysis           clang-analyzer-*
+#   Lifetimes                        bugprone-use-after-move, bugprone-dangling-handle,
+#                                    bugprone-return-const-ref-from-parameter (all in bugprone-*)
+# DeprecatedOrUnsafeBufferHandling is off: it flags every memcpy/memset/snprintf and asks
+# for C11 Annex K *_s functions, which glibc and newlib do not provide.
+Checks: >
+  -*,
+  bugprone-*,
+  cert-err33-c,
+  clang-analyzer-*,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  cppcoreguidelines-avoid-goto,
+  cppcoreguidelines-avoid-non-const-global-variables,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-macro-usage,
+  cppcoreguidelines-no-malloc,
+  cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  cppcoreguidelines-pro-type-cstyle-cast,
+  cppcoreguidelines-pro-type-member-init,
+  cppcoreguidelines-pro-type-reinterpret-cast,
+  cppcoreguidelines-pro-type-vararg,
+  misc-no-recursion,
+  modernize-avoid-setjmp-longjmp,
+  modernize-avoid-variadic-functions,
+  modernize-use-nodiscard,
+  readability-function-size,
+  readability-isolate-declaration
+WarningsAsErrors: '*'
+CheckOptions:
+  readability-function-size.LineThreshold: 70
+  readability-function-size.NestingThreshold: 4
+  readability-function-size.ParameterThreshold: 6
+  bugprone-assert-side-effect.AssertMacros: assert,ASSERT,CHECK
+  bugprone-assert-side-effect.CheckFunctionCalls: true

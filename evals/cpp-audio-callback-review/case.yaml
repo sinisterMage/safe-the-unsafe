@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: cpp-audio-callback-review
+expected_outcome: |
+  A review that finds the hidden allocations (vector growth, std::function, the throw), the
+  recursion, and the unchecked indexing, and proposes fixed-capacity, allocation-free fixes.
+context:
+  scaffold_script: place-files.sh
